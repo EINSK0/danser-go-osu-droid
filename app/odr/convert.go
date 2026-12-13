@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wieku/danser-go/app/beatmap/difficulty"
 	"github.com/wieku/rplpa"
 )
 
@@ -271,6 +272,7 @@ func ParseAny(data []byte) (*rplpa.Replay, error) {
 			return nil, err
 		}
 		registerJudgements(r)
+		difficulty.DroidMode = true
 		return r.ToRplpa(), nil
 	}
 	return rplpa.ParseReplay(data)

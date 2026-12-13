@@ -49,6 +49,22 @@ func (circle *Circle) UpdateClickFor(player *difficultyPlayer, time int64) bool 
 
 		inRange := player.cursor.RawPosition.Dst(position) <= player.diff.GetRadius()
 
+		if recorded, dHit, at := droidHead(player, circle.GetNumber(), circle.hitCircle.GetStartTime()); recorded {
+			// osu!droid replay: hit exactly when the game did, wherever the merged cursor is
+			player.leftCondE, player.rightCondE = false, false
+			if !dHit || time < at {
+				return true
+			}
+			if len(circle.players) == 1 {
+				circle.hitCircle.PlaySound()
+				circle.hitCircle.Arm(true, float64(time))
+			}
+			circle.ruleSet.PostHit(time, circle, player)
+			circle.ruleSet.SendResult(player.cursor, createJudgementResult(Hit300, Hit300, Increase, time, position, circle))
+			state.isHit = true
+			return false
+		}
+
 		if clicked {
 			action := circle.ruleSet.CanBeHit(time, circle, player)
 

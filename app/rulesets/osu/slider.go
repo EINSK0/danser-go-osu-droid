@@ -138,6 +138,23 @@ func (slider *Slider) UpdateClickFor(player *difficultyPlayer, time int64) bool 
 
 	inRadius := player.cursor.RawPosition.Dst(position) <= player.diff.GetRadius()
 
+	if recorded, dHit, at := droidHead(player, slider.GetNumber(), slider.hitSlider.GetStartTime()); recorded && !player.diff.CheckModActive(difficulty.Lazer) {
+		// osu!droid replay: head is hit exactly when the game hit it, wherever the merged cursor is
+		player.leftCondE, player.rightCondE = false, false
+		if state.isStartHit || state.isHit || !dHit || time < at {
+			return state.isStartHit
+		}
+		state.downButton = player.mouseDownButton
+		state.startResult = Hit300
+		if len(slider.players) == 1 {
+			slider.hitSlider.HitEdge(0, float64(time), true)
+		}
+		state.isStartHit = true
+		slider.ruleSet.PostHit(time, slider, player)
+		slider.ruleSet.SendResult(player.cursor, createJudgementResult(SliderStart, SliderStart, Increase, time, position, slider))
+		return true
+	}
+
 	if clicked && !state.isStartHit && (!state.isHit || player.diff.CheckModActive(difficulty.Lazer)) {
 		action := slider.ruleSet.CanBeHit(time, slider, player)
 

@@ -147,6 +147,10 @@ func (diff *Difficulty) calculate() {
 	diff.Hit100 = int64(DifficultyRate(od, 140, 100, 60))
 	diff.Hit300 = int64(DifficultyRate(od, 80, 50, 20))
 
+	if DroidMode {
+		diff.applyDroid(cs, od)
+	}
+
 	diff.SpinnerRatio = DifficultyRate(od, 3, 5, 7.5)
 	diff.LzSpinnerMinRPS = DifficultyRate(od, 90, 150, 225) / 60
 	diff.LzSpinnerMaxRPS = DifficultyRate(od, 250, 380, 430) / 60
