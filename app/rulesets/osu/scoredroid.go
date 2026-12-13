@@ -1,6 +1,7 @@
 package osu
 
 import (
+	"github.com/wieku/danser-go/app/beatmap/difficulty"
 	"math"
 	"sort"
 
@@ -35,8 +36,9 @@ type scoreDroidProcessor struct {
 }
 
 const (
-	devCircle = iota // circle, spinner, or a slider's final judgement
-	devNested        // head, tick, repeat
+	devCircle        = iota // circle, spinner, or a slider's final judgement
+	devNested               // head, tick, repeat
+	devNestedNoCombo        // spinner spin bonus: score only
 )
 
 type droidEvent struct {
@@ -54,6 +56,10 @@ func newScoreDroidProcessor() *scoreDroidProcessor {
 func (s *scoreDroidProcessor) Init(beatMap *beatmap.BeatMap, player *difficultyPlayer) {
 	s.score, s.combo, s.maxCombo, s.rawScore, s.maxHits, s.accuracy = 0, 0, 0, 0, 0, 1
 	s.modMultiplier = player.diff.GetScoreMultiplier()
+	if mods, ok := odr.ModsFor(player.cursor.Name); ok {
+		// osu!droid's own ScoreMultiplierCalculator instead of osu!stable's
+		s.modMultiplier = odr.ScoreMultiplier(mods, beatMap.Diff.GetCS(), beatMap.Diff.GetOD(), droidPlayableOD(player.diff))
+	}
 
 	// GameScene: 1 + min(OD,10)/10 + min(HP,10)/10 + (min(CS,17.62)-3)/4, in float32.
 	od := float32(min(beatMap.Diff.GetOD(), 10))
@@ -137,7 +143,25 @@ func (s *scoreDroidProcessor) buildTimeline(beatMap *beatmap.BeatMap, player *di
 			tracked := len(pts) > 0 && rec.TickHit(len(pts)-1)
 			add(id, 4095, droidEvent{time: end, kind: devCircle, amount: amount, combo: tracked})
 		case *objects.Spinner:
-			add(id, 0, droidEvent{time: obj.GetEndTime(), kind: devCircle, amount: amount, combo: true})
+			// Spin bonus (GameplaySpinner): the replay stores the spins as
+			// accuracy/4 = bonusScoreCounter + fullRotations - 1. The first
+			// floor(needRotations) spins give 100 each, every spin after
+			// the spinner is cleared gives 1000. Neither uses combo.
+			spins := int64(rec.Accuracy) / 4
+			if spins > 0 {
+				rps := 2 + 2*float32(droidPlayableOD(player.diff))/10
+				duration := max(float32(obj.GetEndTime()-start)/1000, 0)
+				need := rps * duration
+				if duration < 0.05 {
+					need = 0.1
+				}
+				pre := min(spins, int64(math.Floor(float64(need))))
+				if need <= 0.1 {
+					pre = 0
+				}
+				add(id, 0, droidEvent{time: obj.GetEndTime() - 1, kind: devNestedNoCombo, amount: 100*pre + 1000*(spins-pre)})
+			}
+			add(id, 1, droidEvent{time: obj.GetEndTime(), kind: devCircle, amount: amount, combo: true})
 		default:
 			t := start + float64(rec.Accuracy)
 			if amount == 0 || math.Abs(float64(rec.Accuracy)) > meh {
@@ -167,6 +191,8 @@ func (s *scoreDroidProcessor) advance(t float64) {
 		e := s.events[s.next]
 
 		switch {
+		case e.kind == devNestedNoCombo:
+			s.addScore(e.amount, false)
 		case e.amount == 0:
 			s.combo = 0
 		case e.kind == devNested:
@@ -224,4 +250,17 @@ func (s *scoreDroidProcessor) GetMaxCombo() int64 {
 
 func (s *scoreDroidProcessor) GetAccuracy() float64 {
 	return s.accuracy
+}
+
+// droidPlayableOD is the OD after HR/EZ (and Difficulty Adjust), as
+// playableBeatmap.getDifficulty().od in osu!droid.
+func droidPlayableOD(diff *difficulty.Difficulty) float64 {
+	od := diff.GetOD()
+	if diff.CheckModActive(difficulty.HardRock) {
+		od = min(od*1.4, 10)
+	}
+	if diff.CheckModActive(difficulty.Easy) {
+		od *= 0.5
+	}
+	return od
 }

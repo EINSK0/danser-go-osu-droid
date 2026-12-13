@@ -273,6 +273,7 @@ func ParseAny(data []byte) (*rplpa.Replay, error) {
 		}
 		registerJudgements(r)
 		registerFingers(r)
+		registerMods(r)
 		difficulty.DroidMode = true
 		difficulty.DroidReplayVersion = r.Version
 		return r.ToRplpa(), nil

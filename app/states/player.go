@@ -61,6 +61,7 @@ type Player struct {
 	progressMsF     float64
 
 	droidFingers map[*graphics.Cursor]*droidFingerCursors
+
 	rawPositionF    float64
 	progressMs      int64
 
