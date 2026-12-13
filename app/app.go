@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/wieku/danser-go/app/odr"
 	"io/ioutil"
 	"log"
 	"math"
@@ -205,7 +206,7 @@ func run() {
 				panic(err)
 			}
 
-			rp, err := rplpa.ParseReplay(bytes)
+			rp, err := odr.ParseAny(bytes)
 			if err != nil {
 				panic(err)
 			}

@@ -2,6 +2,7 @@ package dance
 
 import (
 	"fmt"
+	"github.com/wieku/danser-go/app/odr"
 	"log"
 	"math"
 	"os"
@@ -94,7 +95,7 @@ func (controller *ReplayController) SetBeatMap(beatMap *beatmap.BeatMap) {
 			panic(err)
 		}
 
-		replayD, _ := rplpa.ParseReplay(data)
+		replayD, _ := odr.ParseAny(data)
 
 		if replayD.ReplayData == nil || len(replayD.ReplayData) == 0 {
 			log.Println("Excluding for missing input data:", replayD.Username)
@@ -199,7 +200,7 @@ func organizeReplays() {
 			continue
 		}
 
-		replayD, err := rplpa.ParseReplay(data)
+		replayD, err := odr.ParseAny(data)
 		if err != nil {
 			log.Println("Error parsing file: ", err)
 			log.Println("Skipping... ")
@@ -232,7 +233,7 @@ func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay)
 			panic(err)
 		}
 
-		replayD, err := rplpa.ParseReplay(data)
+		replayD, err := odr.ParseAny(data)
 
 		if err != nil {
 			log.Println("Failed to load replay:", err)
