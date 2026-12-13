@@ -6,7 +6,8 @@
 ## Статус
 - [x] Форк создан (EINSK0/danser-go-osu-droid), апстрим: github.com/Wieku/danser-go
 - [x] Разобран формат .odr (см. ниже)
-- [ ] Чистая сборка danser на Linux (dist-linux.sh), headless рендер через Xvfb
+- [x] Чистая сборка danser на Linux (dist-linux.sh) — работает, `danser-cli -h` запускается под xvfb-run
+- [ ] Тестовый рендер обычного .osr (нужна карта + реплей)
 - [ ] Парсер .odr на Go (`app/rulesets/osu/droid/` или `app/utils/odr/`) — Java serialization stream
 - [ ] Подключить .odr как источник реплея (рядом с .osr loader)
 - [ ] Мультитач: несколько курсоров (danser умеет несколько курсоров — использовать)
@@ -14,7 +15,9 @@
 - [ ] Droid-моды (кастомная скорость, Precise, Small Circle, ReallyEasy...) → настройки danser
 - [ ] GitHub Actions: сборка Linux бинаря
 
-## Сборка (Debian/Ubuntu)
+## Сборка (Debian trixie / Ubuntu 24.04+)
+ВАЖНО: нужен glibc >= 2.38 (prebuilt-либы ссылаются на `__isoc23_sscanf`). На Debian bookworm линковка падает. Используется образ `golang:1.25-trixie`.
+`tools/ffmpeg/ffmpeg.go` в dist-скрипте падает (`zip: not a valid zip file`) — не критично, ставим системный ffmpeg через apt. После распаковки zip: `chmod +x danser danser-cli`.
 ```
 apt-get install -y xorg-dev libgl1-mesa-dev libgtk-3-dev xvfb ffmpeg
 GOTOOLCHAIN=auto bash dist-linux.sh dev   # go.mod требует go 1.27
@@ -37,5 +40,5 @@ Headless запуск: `xvfb-run -s "-screen 0 1920x1080x24" ./danser-cli -md5 <
 - Примитивы внутри ObjectOutputStream лежат в TC_BLOCKDATA/TC_BLOCKDATALONG блоках — парсер должен их склеивать.
 
 ## Окружение разработки (Zo Cloud)
-Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ golang:1.24-bookworm), токен GitHub в connection `GitHub` (GH_TOKEN).
+Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ golang:1.25-trixie), токен GitHub в connection `GitHub` (GH_TOKEN).
 Если аккаунт Zo закончился — всё нужное в этом репо, продолжай где угодно (Codespaces, локально, другой агент).
