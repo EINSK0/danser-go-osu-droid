@@ -83,3 +83,10 @@ xvfb-run -a -s '-screen 0 1280x720x24' ./danser-cli -replay replay.odr -record -
 Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ golang:1.25-trixie, 4 vCPU/8 GB), токен GitHub в connection `GitHub` (GH_TOKEN).
 На машине: ~/danser-go-osu-droid (репо), ~/danser (собранный danser + settings), ~/osu/Songs, ~/test (тестовые файлы).
 Если аккаунт Zo закончился — всё нужное в этом репо, продолжай где угодно (Codespaces, локально, другой агент).
+
+## Следующий шаг (в работе): визуал попаданий как в droid
+Проблема: статы берутся из реплея, но danser сам решает, было ли попадание (ПК-радиус круга, ПК-окна, один склеенный курсор) — поэтому на джампах 300 без анимации/хитсаунда.
+План:
+1. Радиус круга как в droid: `droidScaleToStandardRadius(droidCSToDroidScale(CS))` (osu-droid `CircleSizeCalculator.kt`, offset 6.855634) + окна `DroidHitWindow` (300=75+5(5-OD), 100=150+10(5-OD), 50=250-10(OD-5)).
+2. Если в реплее у объекта не miss — форсить хит (анимация+хитсаунд) в момент start+accuracy, независимо от курсора.
+3. (опц.) Рисовать все пальцы отдельными курсорами.
