@@ -6,24 +6,51 @@
 ## Статус
 - [x] Форк создан (EINSK0/danser-go-osu-droid), апстрим: github.com/Wieku/danser-go
 - [x] Разобран формат .odr (см. ниже)
-- [x] Чистая сборка danser на Linux (dist-linux.sh) — работает, `danser-cli -h` запускается под xvfb-run
-- [ ] Тестовый рендер обычного .osr (нужна карта + реплей)
-- [ ] Парсер .odr на Go (`app/rulesets/osu/droid/` или `app/utils/odr/`) — Java serialization stream
-- [ ] Подключить .odr как источник реплея (рядом с .osr loader)
-- [ ] Мультитач: несколько курсоров (danser умеет несколько курсоров — использовать)
-- [ ] Судейство: брать результаты из .odr (objectData: result/accuracy/tickSet), а не пересчитывать
-- [ ] Droid-моды (кастомная скорость, Precise, Small Circle, ReallyEasy...) → настройки danser
+- [x] Чистая сборка danser на Linux (dist-linux.sh), запуск под xvfb-run
+- [x] Парсер .odr на Go: `app/odr/` (javastream.go — мини-reader Java serialization, replay.go — Parse/.edr, convert.go — .odr → rplpa.Replay)
+- [x] .odr подключён как источник реплея: `rplpa.ParseReplay` заменён на `odr.ParseAny` (app/app.go, app/dance/rcontroller.go) → `danser-cli -replay x.odr` работает напрямую
+- [x] CLI-конвертер `tools/odr2osr` (.odr/.edr → .osr) + проверка `tools/odr2osr/check_osr.py`
+- [x] Первый рендер .odr (тест: Lost Umbrella [Edward's Extreme], игрок deth) — видео получилось
+- [ ] Судейство: брать результаты из .odr (objectData: result/accuracy/tickSet), а не пересчитывать по правилам osu! (сейчас danser считает сам → цифры могут не совпасть с игрой: в droid другие окна попадания и размер кругов)
+- [ ] Droid-моды (CS кастомная скорость, PR Precise, SC Small Circle, RE ReallyEasy, DA, и т.д.) → настройки danser
+- [ ] Старые реплеи (version < 7, моды в EnumSet) — сейчас ошибка
+- [ ] Мультитач: показывать каждый палец отдельным курсором (опционально)
 - [ ] GitHub Actions: сборка Linux бинаря
+- [ ] Пайплайн «закинул .odr → получил видео» (Function/Website)
+
+## Как droid-пальцы превращаются в курсор osu!
+В osu!droid нажатие засчитывается, если на объекте **нажимающий палец ИЛИ любой другой зажатый палец**
+(`GameObject.isPressOnObject`). Поэтому многие играют «один палец целится (зажат и ведёт), другие тапают где угодно,
+часто вне плейфилда». Пример тест-реплея: палец 1 ведёт по объектам, пальцы 0 и 2 тапают на x≈-200..-300.
+Конвертер (`app/odr/convert.go`):
+- курсор ведут только пальцы на плейфилде (±48 px); курсор = последний нажатый/двигавшийся такой палец; пока текущий зажат, чужие движения его не перехватывают;
+- пальцы вне плейфилда только жмут клавиши;
+- каждый зажатый палец держит K1/K2; третий палец забирает клавишу у самого старого НЕ-курсорного пальца (курсорный палец держит клавишу → слайдеры ведутся).
+Проверка на тест-реплее (`python3 tools/odr2osr/check_osr.py replay.osr map.osu`): нажатия на круге 93.7%, медиана 16.8 px при радиусе 37.4
+(старая наивная схема «курсор = последний палец» давала 0.5%).
+Координаты в .odr — osu!px (512×384), могут выходить за поле. При HR droid хранит НЕотражённые координаты → конвертер делает y = 384 − y.
 
 ## Сборка (Debian trixie / Ubuntu 24.04+)
 ВАЖНО: нужен glibc >= 2.38 (prebuilt-либы ссылаются на `__isoc23_sscanf`). На Debian bookworm линковка падает. Используется образ `golang:1.25-trixie`.
-`tools/ffmpeg/ffmpeg.go` в dist-скрипте падает (`zip: not a valid zip file`) — не критично, ставим системный ffmpeg через apt. После распаковки zip: `chmod +x danser danser-cli`.
+`tools/ffmpeg/ffmpeg.go` в dist-скрипте падает (`zip: not a valid zip file`) — не критично, ставим системный ffmpeg через apt.
 ```
-apt-get install -y xorg-dev libgl1-mesa-dev libgtk-3-dev xvfb ffmpeg
-GOTOOLCHAIN=auto bash dist-linux.sh dev   # go.mod требует go 1.27
+apt-get install -y xorg-dev libgl1-mesa-dev libgtk-3-dev xvfb ffmpeg unzip
+GOTOOLCHAIN=auto bash dist-linux.sh dev   # go.mod требует go 1.27; ~2 мин на 4 vCPU
 # результат: dist/artifacts/danser-dev-linux.zip
+unzip -o dist/artifacts/danser-dev-linux.zip 'danser' 'danser-cli' '*.so' -d ~/danser && chmod +x ~/danser/danser*
 ```
-Headless запуск: `xvfb-run -s "-screen 0 1920x1080x24" ./danser-cli -md5 <md5> -replay x.osr -record`
+
+## Рендер
+Карта: распаковать .osz в папку Songs (в settings/default.json `General.OsuSongsDir`). danser сам находит карту по md5 из реплея.
+```
+cd ~/danser
+xvfb-run -a -s '-screen 0 1280x720x24' ./danser-cli -replay replay.odr -record -noupdatecheck -quickstart \
+  -out myvideo -sPatch '{"Recording":{"FrameWidth":1280,"FrameHeight":720,"FPS":30,"MotionBlur":{"Enabled":false}}}'
+# -start 30 -end 50 — только кусок (секунды); видео: videos/myvideo.mp4
+```
+Скорость на CPU (4 vCPU, программный OpenGL, без GPU): 720p30 ≈ 0.85× реального времени (3-мин карта ≈ 3.5 мин),
+1080p60 ≈ 0.21× (3-мин карта ≈ 14 мин). Ошибка `Error connecting to osu!api` безвредна.
+Запускать в фоне (`nohup ... &`), т.к. exec в Zo ограничен 120 с.
 
 ## Формат .odr (источник: osudroid/osu-droid, src/ru/nsu/ccfit/zuev/osu/scoring/Replay.java)
 - ZIP с одной записью `data` (а `.edr` = ZIP c `entry.json` + `*.odr`).
@@ -31,14 +58,15 @@ Headless запуск: `xvfb-run -s "-screen 0 1920x1080x24" ./danser-cli -md5 <
   1. `ReplayVersion` (сериализованный объект, поле `int version`, текущая = 9). Если первый объект String — версия 0.
   2. String beatmapsetName, String beatmapName, String md5 (md5 .osu файла)
   3. if version>=3: long time, int 300k(geki), 300, 100k(katu), 100, 50, misses;
-     score: v>=9 long, v==8 int, иначе int; int maxCombo; v<6: float+boolean (мусор);
+     score: v>=9 long, иначе int; int maxCombo; v<6: float+boolean (мусор);
      String playerName; mods: v>=7 String (JSON), иначе EnumSet<GameMod> (+ v>=4 String extraMods)
   4. int fingers; для каждого пальца MoveArray:
      int size; затем size раз: int t (time = t>>2, touchType = t&3: 0 DOWN,1 MOVE,2 UP);
-     если не UP: x,y — float (v>=5) или short (v<5). Координаты — в осу-пикселях плейфилда (проверить на реальном реплее; HR flip применяется при чтении).
-  5. int objectCount; на каждый объект: short accuracy (смещение мс), byte len, len байт BitSet tickSet (для слайдеров), byte result (v>=1).
-- Примитивы внутри ObjectOutputStream лежат в TC_BLOCKDATA/TC_BLOCKDATALONG блоках — парсер должен их склеивать.
+     если не UP: x,y — float (v>=5) или short (v<5), в osu!px.
+  5. int objectCount; на каждый объект: short accuracy (смещение мс), byte len, len байт BitSet tickSet (для слайдеров), byte result (4=300, 3=100, 2=50, 1=miss).
+- Примитивы внутри ObjectOutputStream лежат в TC_BLOCKDATA/TC_BLOCKDATALONG блоках — парсер их склеивает.
 
 ## Окружение разработки (Zo Cloud)
-Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ golang:1.25-trixie), токен GitHub в connection `GitHub` (GH_TOKEN).
+Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ golang:1.25-trixie, 4 vCPU/8 GB), токен GitHub в connection `GitHub` (GH_TOKEN).
+На машине: ~/danser-go-osu-droid (репо), ~/danser (собранный danser + settings), ~/osu/Songs, ~/test (тестовые файлы).
 Если аккаунт Zo закончился — всё нужное в этом репо, продолжай где угодно (Codespaces, локально, другой агент).
