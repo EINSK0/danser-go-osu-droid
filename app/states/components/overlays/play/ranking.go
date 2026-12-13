@@ -2,6 +2,7 @@ package play
 
 import (
 	"fmt"
+	"github.com/wieku/danser-go/app/beatmap/difficulty"
 	"github.com/wieku/danser-go/app/graphics"
 	"github.com/wieku/danser-go/app/rulesets/osu"
 	"github.com/wieku/danser-go/app/settings"
@@ -229,6 +230,7 @@ func NewRankingPanel(cursor *graphics.Cursor, ruleset *osu.OsuRuleSet, hitError 
 
 func (panel *RankingPanel) loadMods() {
 	mods := panel.ruleset.GetBeatMap().Diff.Mods.StringFull()
+	mods = append(mods, difficulty.DroidExtraModNames()...)
 
 	offset := -64.0
 	for i, s := range mods {

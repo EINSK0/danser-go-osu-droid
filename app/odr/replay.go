@@ -190,7 +190,12 @@ func parseData(b []byte) (r *Replay, err error) {
 			}
 		} else {
 			// EnumSet<GameMod>: skip it heuristically, keep the mod names found.
-			r.Mods = must(s.skipLegacyMods())
+			lm := must(s.skipLegacyMods())
+			r.Mods = lm.mods
+			if r.Version < 4 {
+				lm.extra = ""
+			}
+			r.fixLegacyMods(lm.extra)
 		}
 	}
 

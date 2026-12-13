@@ -2,7 +2,6 @@ package osu
 
 import (
 	"fmt"
-	"github.com/wieku/danser-go/app/beatmap/difficulty"
 	"log"
 	"math"
 	"os"
@@ -62,13 +61,14 @@ func (s *scoreDroidProcessor) Init(beatMap *beatmap.BeatMap, player *difficultyP
 	s.modMultiplier = player.diff.GetScoreMultiplier()
 	if mods, ok := odr.ModsFor(player.cursor.Name); ok {
 		// osu!droid's own ScoreMultiplierCalculator instead of osu!stable's
-		s.modMultiplier = odr.ScoreMultiplier(mods, beatMap.Diff.GetCS(), beatMap.Diff.GetOD(), droidPlayableOD(player.diff))
+		s.modMultiplier = odr.ScoreMultiplier(mods, beatMap.Diff.GetBaseCS(), beatMap.Diff.GetBaseOD(), player.diff.DroidPlayableOD())
 	}
 
-	// GameScene: 1 + min(OD,10)/10 + min(HP,10)/10 + (min(CS,17.62)-3)/4, in float32.
-	od := float32(min(beatMap.Diff.GetOD(), 10))
-	hp := float32(min(beatMap.Diff.GetHP(), 10))
-	cs := float32(min(beatMap.Diff.GetCS(), 17.62))
+	// GameScene: 1 + min(OD,10)/10 + min(HP,10)/10 + (min(CS,17.62)-3)/4, in float32,
+	// from the beatmap's own values (mods are not applied).
+	od := float32(min(beatMap.Diff.GetBaseOD(), 10))
+	hp := float32(min(beatMap.Diff.GetBaseHP(), 10))
+	cs := float32(min(beatMap.Diff.GetBaseCS(), 17.62))
 	s.diffModifier = 1 + od/10 + hp/10
 	s.diffModifier += (cs - 3) / 4
 
@@ -153,7 +153,7 @@ func (s *scoreDroidProcessor) buildTimeline(beatMap *beatmap.BeatMap, player *di
 			// the spinner is cleared gives 1000. Neither uses combo.
 			spins := int64(rec.Accuracy) / 4
 			if spins > 0 {
-				rps := 2 + 2*float32(droidPlayableOD(player.diff))/10
+				rps := 2 + 2*float32(player.diff.DroidPlayableOD())/10
 				duration := max(float32(obj.GetEndTime()-start)/1000, 0)
 				need := rps * duration
 				if duration < 0.05 {
@@ -285,17 +285,4 @@ func (s *scoreDroidProcessor) GetMaxCombo() int64 {
 
 func (s *scoreDroidProcessor) GetAccuracy() float64 {
 	return s.accuracy
-}
-
-// droidPlayableOD is the OD after HR/EZ (and Difficulty Adjust), as
-// playableBeatmap.getDifficulty().od in osu!droid.
-func droidPlayableOD(diff *difficulty.Difficulty) float64 {
-	od := diff.GetOD()
-	if diff.CheckModActive(difficulty.HardRock) {
-		od = min(od*1.4, 10)
-	}
-	if diff.CheckModActive(difficulty.Easy) {
-		od *= 0.5
-	}
-	return od
 }

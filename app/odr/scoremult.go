@@ -134,16 +134,16 @@ func ScoreMultiplier(mods []Mod, cs, od, appliedOD float64) float64 {
 		case "TC":
 			mult *= 1.03
 		case "DA":
-			if m.has("cs") {
-				d := float64(float32(m.float("cs", cs)) - float32(cs))
+			if v, ok := m.daValue("cs"); ok {
+				d := float64(float32(v) - float32(cs))
 				if d >= 0 {
 					mult *= 1 + 0.0075*math.Pow(d, 1.5)
 				} else {
 					mult *= 2 / (1 + math.Exp(-0.5*d))
 				}
 			}
-			if m.has("od") {
-				d := float64(float32(m.float("od", od)) - float32(od))
+			if v, ok := m.daValue("od"); ok {
+				d := float64(float32(v) - float32(od))
 				if d >= 0 {
 					mult *= 1 + 0.005*math.Pow(d, 1.3)
 				} else {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"strings"
 )
 
 // Enum constant names of the legacy osu!droid GameMod (replay versions < 7).
@@ -18,7 +19,12 @@ var legacyModNames = []struct{ name, acronym string }{
 // skipLegacyMods skips the serialized EnumSet<GameMod> of an old replay and
 // returns the mods found in it. It looks for the block data that starts the
 // finger section (finger count 1..20 followed by a sane movement count).
-func (s *javaStream) skipLegacyMods() ([]Mod, error) {
+type legacyMods struct {
+	mods  []Mod
+	extra string // extra mod string (replay versions 4-6), "" if not found
+}
+
+func (s *javaStream) skipLegacyMods() (legacyMods, error) {
 	b := s.b
 	for i := s.p; i+10 <= len(b); i++ {
 		var off int
@@ -45,7 +51,28 @@ func (s *javaStream) skipLegacyMods() ([]Mod, error) {
 		}
 		s.p = i
 		s.blk = nil
-		return mods, nil
+		return legacyMods{mods: mods, extra: trailingString(region)}, nil
 	}
-	return nil, errors.New("odr: could not skip legacy mods")
+	return legacyMods{}, errors.New("odr: could not skip legacy mods")
+}
+
+// trailingString returns the serialized String (TC_STRING) that ends exactly at
+// the end of region: the extra mod string written right after the mods. Enum
+// constant names (MOD_*) are not it.
+func trailingString(region []byte) string {
+	for k := len(region) - 3; k >= 0 && k >= len(region)-512; k-- {
+		if region[k] != tcString {
+			continue
+		}
+		n := int(binary.BigEndian.Uint16(region[k+1:]))
+		if k+3+n != len(region) {
+			continue
+		}
+		str := string(region[k+3:])
+		if strings.HasPrefix(str, "MOD_") {
+			return ""
+		}
+		return str
+	}
+	return ""
 }

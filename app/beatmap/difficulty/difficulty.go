@@ -111,15 +111,18 @@ func (diff *Difficulty) calculate() {
 	}
 
 	hpDrain, cs, od, ar := diff.hp, diff.cs, diff.od, diff.ar
+	oldSteps := 0
 
-	if diff.Mods&HardRock > 0 {
+	if DroidMode {
+		hpDrain, cs, od, ar, oldSteps = diff.droidValues()
+	} else if diff.Mods&HardRock > 0 {
 		ar = min(ar*1.4, cMax(dOk, 10, dS.ApproachRate))
 		cs = min(cs*1.3, cMax(dOk, 10, dS.CircleSize))
 		od = min(od*1.4, cMax(dOk, 10, dS.OverallDifficulty))
 		hpDrain = min(hpDrain*1.4, cMax(dOk, 10, dS.DrainRate))
 	}
 
-	if diff.Mods&Easy > 0 {
+	if !DroidMode && diff.Mods&Easy > 0 {
 		ar /= 2
 		cs /= 2
 		od /= 2
@@ -148,7 +151,7 @@ func (diff *Difficulty) calculate() {
 	diff.Hit300 = int64(DifficultyRate(od, 80, 50, 20))
 
 	if DroidMode {
-		diff.applyDroid(cs, od)
+		diff.applyDroid(cs, od, oldSteps)
 	}
 
 	diff.SpinnerRatio = DifficultyRate(od, 3, 5, 7.5)
@@ -171,6 +174,10 @@ func (diff *Difficulty) calculate() {
 		}
 
 		diff.adjustPitch = s.AdjustPitch
+	}
+
+	if DroidMode {
+		diff.applyDroidSpeed()
 	}
 
 	diff.ARReal = DiffFromRate(diff.GetModifiedTime(diff.PreemptU), 1800, 1200, 450)
@@ -598,8 +605,17 @@ func (diff *Difficulty) GetModStringFull() []string {
 		}
 
 		if !anyFound {
-			mods = append(mods, fmt.Sprintf("DifficultyAdjust:%sx", mutils.FormatWOZeros(cSpeed, 2)))
+			name := "DifficultyAdjust"
+			if DroidMode && DroidMods.CustomSpeed {
+				name = "CustomSpeed"
+			}
+
+			mods = append(mods, fmt.Sprintf("%s:%sx", name, mutils.FormatWOZeros(cSpeed, 2)))
 		}
+	}
+
+	if DroidMode {
+		mods = append(mods, DroidMods.Extra...)
 	}
 
 	return mods
@@ -648,6 +664,10 @@ func (diff *Difficulty) getModStringBase(mod Modifier) string {
 		} else {
 			mods += "MR0"
 		}
+	}
+
+	if DroidMode {
+		mods += strings.Join(DroidMods.ExtraAcr, "")
 	}
 
 	return mods

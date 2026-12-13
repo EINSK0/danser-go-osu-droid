@@ -244,7 +244,13 @@ func (r *Replay) ToRplpa() *rplpa.Replay {
 		}
 	}
 
+	var scoreInfo *rplpa.ScoreInfo
+	if infos, _ := danserMods(r.Mods); len(infos) > 0 {
+		scoreInfo = &rplpa.ScoreInfo{Mods: infos}
+	}
+
 	return &rplpa.Replay{
+		ScoreInfo:  scoreInfo,
 		PlayMode:   rplpa.OSU,
 		OsuVersion: 20250101,
 		BeatmapMD5: r.BeatmapMD5,
@@ -276,6 +282,7 @@ func ParseAny(data []byte) (*rplpa.Replay, error) {
 		registerMods(r)
 		difficulty.DroidMode = true
 		difficulty.DroidReplayVersion = r.Version
+		_, difficulty.DroidMods = danserMods(r.Mods)
 		return r.ToRplpa(), nil
 	}
 	return rplpa.ParseReplay(data)

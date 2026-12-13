@@ -138,3 +138,28 @@ Next: dpp (port of `com/osudroid/difficulty`, ~5k lines Kotlin).
 - Tap players tap far left of the playfield (test replay: tap fingers at x≈-300 osu!px, outside a 16:9 frame). Finger cursors are now clamped to the visible frame edge (12 osu!px margin, `clampEdge` in app/states/droidfingers.go) so taps stay visible.
 - `Gameplay.Boundaries.Enabled` default is now false (no white playfield border).
 - Test renders use the full skin: `Skin.UseColorsFromSkin`, `Skin.Cursor.UseSkinCursor`, `Audio.IgnoreBeatmapSamples` (skin hitsounds) = true.
+
+### Mods (session 4)
+
+How droid mods reach danser:
+- `app/odr/droidmods.go` `danserMods()` maps the .odr mod JSON (v7+) or legacy bits + extra string (v<7) to
+  `rplpa.ScoreInfo.Mods` (mods danser already has: NF SD PF RX AP TC V2 HR EZ HD FL MR DT NC HT, with their
+  settings) plus `difficulty.DroidModConfig` (global `difficulty.DroidMods`) for droid-only rules.
+- `app/beatmap/difficulty/droid.go` `droidValues()` applies droid difficulty in droid order: EZ, HR (CS x1.3),
+  SC (+4 CS), RE (AR/CS/OD/HP), DA overrides. Before v7 (or RV6) EZ/RE/HR change CS as old screen-pixel steps,
+  and a forced DA AR stays constant in game time. PR uses the Precise hit windows. Custom speed (`CS` mod
+  rateMultiplier) sets `Speed`; pitch changes only with NC.
+- Score: diff modifier from the beatmap's own OD/HP/CS, mod multiplier = droid ScoreMultiplierCalculator
+  (`odr.ScoreMultiplier`, PR from `Difficulty.DroidPlayableOD()`). No-mod regression: 14606651 / combo 1223.
+- Droid-only mods without a danser equivalent are shown as icons (assets/default-skin/selection-mod-*.png,
+  copied from osu-droid assets) and in the mod string: RE PR CS(CustomSpeed) AD FR SY MU RD WU WD AT.
+- Legacy (v<7) extra mod string (`x1.25|AR9|OD8|CS4|HP5|FLD0.24`): `parseExtraModString`. The TC_STRING
+  finder in legacymods.go `trailingString` is a heuristic, NOT tested on a real old replay.
+
+Gaps:
+- WU/WD: no speed change at all during playback (plays at 1x, icon + score multiplier only).
+- RD: object positions are not randomized -> RD replays will desync.
+- AD, FR, SY, MU: icon only, no visual/audio effect.
+- Old (v6) stacking not ported.
+- Tested only with synthetic replays (no-mod play relabelled: /root/test/mods1.odr HR DT1.25 PR DA-AR9.5,
+  mods2.odr MR HD CS0.8 RE WU SC). Need real modded replays to verify HR/MR/HD/FL.
