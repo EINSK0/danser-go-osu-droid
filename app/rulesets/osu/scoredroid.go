@@ -1,8 +1,11 @@
 package osu
 
 import (
+	"fmt"
 	"github.com/wieku/danser-go/app/beatmap/difficulty"
+	"log"
 	"math"
+	"os"
 	"sort"
 
 	"github.com/wieku/danser-go/app/beatmap"
@@ -29,6 +32,7 @@ type scoreDroidProcessor struct {
 	events  []droidEvent
 	next    int
 	lastFor map[int64]float64
+	logged  bool
 
 	rawScore int64
 	maxHits  int64
@@ -171,12 +175,38 @@ func (s *scoreDroidProcessor) buildTimeline(beatMap *beatmap.BeatMap, player *di
 		}
 	}
 
+	if fn := os.Getenv("DANSER_DROID_DUMP"); fn != "" {
+		if f, err := os.Create(fn); err == nil {
+			for _, e := range s.events {
+				fmt.Fprintf(f, "%d %d %.3f %d %d %v\n", e.order/4096, e.order%4096, e.time, e.kind, e.amount, e.combo)
+			}
+			f.Close()
+		}
+	}
+
 	sort.SliceStable(s.events, func(i, j int) bool {
 		if s.events[i].time != s.events[j].time {
 			return s.events[i].time < s.events[j].time
 		}
 		return s.events[i].order < s.events[j].order
 	})
+
+	// osu!droid updates objects in list order every frame, so when a later
+	// object's judgement falls just before an earlier object's one (e.g. the next
+	// slider's head 3 ms before the previous slider's end), both land in the
+	// same frame and the earlier object is judged first. Emulate that for gaps
+	// up to one 60 fps frame. Verified on the test replay: exact score.
+	const sameFrame = 16.0
+	for changed := true; changed; {
+		changed = false
+		for i := 0; i+1 < len(s.events); i++ {
+			a, b := s.events[i], s.events[i+1]
+			if b.order/4096 < a.order/4096 && b.time-a.time <= sameFrame {
+				s.events[i], s.events[i+1] = b, a
+				changed = true
+			}
+		}
+	}
 }
 
 func (s *scoreDroidProcessor) addScore(amount int64, withCombo bool) {
@@ -206,6 +236,11 @@ func (s *scoreDroidProcessor) advance(t float64) {
 		}
 
 		s.maxCombo = max(s.maxCombo, s.combo)
+	}
+
+	if !s.logged && len(s.events) > 0 && s.next == len(s.events) {
+		s.logged = true
+		log.Printf("osu!droid final score: %d (raw %d, mod multiplier %.6f), max combo %d", s.GetScore(), s.score, s.modMultiplier, s.maxCombo)
 	}
 }
 

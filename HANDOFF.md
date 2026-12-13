@@ -122,5 +122,14 @@ Done (built OK, **not yet verified on a test replay**):
   `ScoreMultiplierCalculator` (HR 1.04, EZ 0.8, DT/NC/HT/CS by rate, PR, DA,
   FL, HD, TC, WU/WD, RX/AP...), mod settings read from ScoreInfo JSON.
 
-Next: verify score on the test replay (was 14,606,744 vs 14,606,651), then
-dpp (port of `com/osudroid/difficulty`, ~5k lines Kotlin).
+- **Score matches the game exactly** on the test replay (Lost Umbrella
+  [Edward's Extreme], 14,606,651). The last 93 points were event ordering: when
+  a later object's judgement is <=16 ms before an earlier object's one (next
+  slider head 3 ms before the previous slider end), droid judges the earlier
+  object first (same frame, list order). Emulated in `buildTimeline`.
+- Debug: log line `osu!droid final score: ...` after the last event; env
+  `DANSER_DROID_DUMP=/tmp/ev.txt` dumps the event timeline (id sub time kind amount combo).
+- Test files on the machine: /root/test/{test.odr,map.osz,skin.osk};
+  quick score check: `-start 153` (end of map), grep "droid final".
+
+Next: dpp (port of `com/osudroid/difficulty`, ~5k lines Kotlin).
