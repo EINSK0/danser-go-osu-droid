@@ -2,6 +2,7 @@ package osu
 
 import (
 	"fmt"
+	"github.com/wieku/danser-go/app/odr"
 	"log"
 	"math"
 	"sort"
@@ -503,6 +504,27 @@ func (set *OsuRuleSet) SendResult(cursor *graphics.Cursor, judgementResult Judge
 		}
 
 		return
+	}
+
+	// osu!droid replays: show the judgement the game recorded for this object.
+	if judgementResult.HitResult&BaseHitsM > 0 && judgementResult.object != nil {
+		if rec, ok := odr.RecordedResult(cursor.Name, judgementResult.Number); ok {
+			nr := Miss
+			switch rec {
+			case odr.Result300:
+				nr = Hit300
+			case odr.Result100:
+				nr = Hit100
+			case odr.Result50:
+				nr = Hit50
+			}
+			judgementResult.HitResult = nr
+			if nr == Miss {
+				judgementResult.ComboResult = Reset
+			} else if judgementResult.ComboResult == Reset {
+				judgementResult.ComboResult = Increase
+			}
+		}
 	}
 
 	if subSet.player.diff.CheckModActive(difficulty.Lazer) {

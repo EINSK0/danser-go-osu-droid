@@ -270,6 +270,7 @@ func ParseAny(data []byte) (*rplpa.Replay, error) {
 		if err != nil {
 			return nil, err
 		}
+		registerJudgements(r)
 		return r.ToRplpa(), nil
 	}
 	return rplpa.ParseReplay(data)
