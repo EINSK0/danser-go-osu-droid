@@ -43,6 +43,7 @@ func initCursor() *cursor {
 		AdditiveBlending:            true,
 		CursorRipples:               false,
 		SmokeEnabled:                true,
+		DroidFingerCursors:          true,
 	}
 }
 
@@ -73,6 +74,7 @@ type cursor struct {
 	AdditiveBlending            bool
 	CursorRipples               bool
 	SmokeEnabled                bool `label:"Cursor Smoke"`
+	DroidFingerCursors          bool `label:"osu!droid replays: cursor per finger"`
 }
 
 func (cr *cursor) GetColors(divides, cursors int, beatScale, alpha float64) []color2.Color {

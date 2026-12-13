@@ -59,6 +59,8 @@ type Player struct {
 	lastMusicPos    float64
 	lastProgressMsF float64
 	progressMsF     float64
+
+	droidFingers map[*graphics.Cursor]*droidFingerCursors
 	rawPositionF    float64
 	progressMs      int64
 
@@ -919,6 +921,9 @@ func (player *Player) DrawMain(float64) {
 	if settings.Playfield.DrawCursors {
 		for _, g := range player.controller.GetCursors() {
 			g.UpdateRenderer()
+			if d := player.droidFingersFor(g); d != nil {
+				d.update(player.progressMsF)
+			}
 		}
 
 		player.batch.SetAdditive(false)
@@ -942,6 +947,11 @@ func (player *Player) DrawMain(float64) {
 
 				col1 := cursorColors[baseIndex]
 				col2 := cursorColors[ind]
+
+				if d := player.droidFingersFor(g); d != nil {
+					d.draw(scale2, player.batch, col1, col2)
+					continue
+				}
 
 				g.DrawM(scale2, player.batch, col1, col2)
 			}

@@ -7,6 +7,10 @@ import "math"
 // (osu-droid CircleSizeCalculator.kt / DroidHitWindow.kt).
 var DroidMode = false
 
+// DroidReplayVersion is the version of the loaded .odr. Replays older than
+// version 7 used a different circle size formula.
+var DroidReplayVersion int32 = 9
+
 const droidStandardCSOffset = 6.855634
 const droidAssumedHeight = 681.0
 
@@ -16,8 +20,29 @@ func DroidRadius(cs float64) float64 {
 	return 64 * scale / (droidAssumedHeight * 0.85 / 384)
 }
 
+// oldDroidRadius converts osu!droid CS to an osu!standard radius the way
+// replays before version 7 did (CircleSizeCalculator.droidCSToOldDroidDifficultyScale
+// + droidScaleToStandardRadius, as in ModReplayV6). HR/EZ changed the scale by
+// 0.125 screen pixels instead of scaling CS.
+func oldDroidRadius(cs float64, hr, ez bool) float64 {
+	const oldMultiplier = 0.5 * (11 - 5.2450170716245195) / 5
+	scale := droidAssumedHeight/480*(54.42-cs*4.48)/64 + oldMultiplier
+	adj := 0.125 * 480 / droidAssumedHeight
+	if hr {
+		scale -= adj
+	}
+	if ez {
+		scale += adj
+	}
+	scale = math.Max(1e-3, scale)
+	return 64 * scale / (droidAssumedHeight * 0.85 / 384)
+}
+
 func (diff *Difficulty) applyDroid(cs, od float64) {
 	r := DroidRadius(cs)
+	if DroidReplayVersion < 7 {
+		r = oldDroidRadius(diff.cs, diff.Mods&HardRock > 0, diff.Mods&Easy > 0)
+	}
 	diff.CircleRadius = r
 	diff.CircleRadiusU = r / 1.00041
 	diff.CircleScaleL = float32(r / 64)

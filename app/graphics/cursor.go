@@ -376,3 +376,14 @@ func (cursor *Cursor) DrawM(scale float64, batch *batch.QuadBatch, color color2.
 		fboBatch.End()
 	}
 }
+
+// Teleport moves the cursor without drawing a trail from the old position.
+func (cursor *Cursor) Teleport(pt vector.Vector2f) {
+	switch r := cursor.renderer.(type) {
+	case *danserRenderer:
+		r.firstTime = true
+	case *osuRenderer:
+		r.firstTime = true
+	}
+	cursor.SetPos(pt)
+}
