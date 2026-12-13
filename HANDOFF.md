@@ -101,3 +101,26 @@ Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ gola
 - Реплеи версии < 7 (EnumSet<GameMod>): `app/odr/legacymods.go` эвристически пропускает моды и достаёт их имена (MOD_RELAX -> RX и т.д.). Проверено на v6 RX-реплее.
 - TODO: для версий < 7 в droid другая формула размера кругов (old* в CircleSizeCalculator.kt), сейчас всегда новая. Score в entry.json у RX может быть 2147483647 (переполнение в игре).
 - Рендер без белой рамки поля: `"Gameplay":{"Boundaries":{"Enabled":false}}`.
+
+## Session 2026-12 (cloud machine, CPU)
+
+Done (built OK, **not yet verified on a test replay**):
+
+- **Cursor per finger** (`app/odr/fingers.go`, `app/states/droidfingers.go`):
+  every finger track of the .odr is kept (HR-flipped) and drawn as its own
+  skin cursor while the finger is down (fades 120 ms after release, `Teleport`
+  avoids trail streaks on a new touch). The merged cursor still drives the
+  ruleset but is not drawn. Option `Cursor.DroidFingerCursors` (default on).
+- **Old circle size (< v7)** (`app/beatmap/difficulty/droid.go`):
+  `difficulty.DroidReplayVersion` is set from the .odr; for v < 7 radius =
+  `droidScaleToStandardRadius(droidCSToOldDroidDifficultyScale(cs))` with HR/EZ
+  as -/+0.125 screen px (ModReplayV6). Old stacking (v6) is NOT ported yet.
+- **Score** (`app/rulesets/osu/scoredroid.go`, `app/odr/scoremult.go`):
+  spinner spins come from the replay (`accuracy/4` = spins): first
+  `floor(rps*duration)` spins 100 each, the rest 1000 (no combo),
+  rps = 2 + 2*playableOD/10. Mod multiplier = osu!droid
+  `ScoreMultiplierCalculator` (HR 1.04, EZ 0.8, DT/NC/HT/CS by rate, PR, DA,
+  FL, HD, TC, WU/WD, RX/AP...), mod settings read from ScoreInfo JSON.
+
+Next: verify score on the test replay (was 14,606,744 vs 14,606,651), then
+dpp (port of `com/osudroid/difficulty`, ~5k lines Kotlin).
