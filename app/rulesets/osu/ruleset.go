@@ -252,6 +252,8 @@ func NewOsuRuleset(beatMap *beatmap.BeatMap, cursors []*graphics.Cursor, diffs [
 			sc = newScoreV3Processor(nonLazerReplays)
 		} else if diff.CheckModActive(difficulty.ScoreV2) {
 			sc = newScoreV2Processor()
+		} else if odr.HasRecorded(cursor.Name) {
+			sc = newScoreDroidProcessor()
 		} else {
 			sc = newScoreV1Processor()
 		}
@@ -527,6 +529,21 @@ func (set *OsuRuleSet) SendResult(cursor *graphics.Cursor, judgementResult Judge
 		}
 	}
 
+	// osu!droid replays: slider head hit or miss as the game recorded it.
+	if judgementResult.MaxResult == SliderStart && judgementResult.HitResult&(SliderStart|SliderMiss) > 0 && judgementResult.object != nil {
+		if rec, ok := odr.RecordedObject(cursor.Name, judgementResult.Number); ok {
+			// DroidHitWindow: meh = 250 - 10*(OD-5) ms; a missed head is stored as meh+13.
+			meh := 250 - 10*(subSet.player.diff.GetOD()-5)
+			if float64(rec.Accuracy) >= -meh && float64(rec.Accuracy) <= meh {
+				judgementResult.HitResult = SliderStart
+				judgementResult.ComboResult = Increase
+			} else {
+				judgementResult.HitResult = SliderMiss
+				judgementResult.ComboResult = Reset
+			}
+		}
+	}
+
 	if subSet.player.diff.CheckModActive(difficulty.Lazer) {
 		if subSet.player.diff.CheckModActive(difficulty.Perfect) {
 			relevantResult := (judgementResult.HitResult|judgementResult.MaxResult)&(BaseHitsM|SliderHits|SliderMiss) > 0
@@ -565,6 +582,9 @@ func (set *OsuRuleSet) SendResult(cursor *graphics.Cursor, judgementResult Judge
 	subSet.score.Score = subSet.scoreProcessor.GetScore()
 	subSet.score.CurrentCombo = uint(subSet.scoreProcessor.GetCombo())
 	subSet.score.Combo = max(subSet.score.CurrentCombo, subSet.score.Combo)
+	if dp, ok := subSet.scoreProcessor.(*scoreDroidProcessor); ok {
+		subSet.score.Combo = uint(dp.GetMaxCombo())
+	}
 	subSet.score.Accuracy = subSet.scoreProcessor.GetAccuracy()
 
 	subSet.score.CalculateGrade(subSet.player.diff.Mods)

@@ -3,6 +3,7 @@ package osu
 import (
 	"github.com/wieku/danser-go/app/beatmap/difficulty"
 	"github.com/wieku/danser-go/app/beatmap/objects"
+	"github.com/wieku/danser-go/app/odr"
 	"github.com/wieku/danser-go/framework/math/math87"
 	"github.com/wieku/danser-go/framework/math/vector"
 	"math"
@@ -95,6 +96,20 @@ func (slider *Slider) Init(ruleSet *OsuRuleSet, object objects.IHitObject, playe
 				}
 			}
 			// TODO: min(point.Time, rSlider.GetEndTime()) is a hack, should be revisited later
+		} else if odr.HasRecorded(player.cursor.Name) {
+			// osu!droid builds nested objects the lazer way (no ticks in the last 10 ms)
+			// and indexes the replay's tick set by them, so use the same list.
+			for _, point := range rSlider.ScorePointsLazer {
+				if point.LastPoint {
+					endTime := max(int64(rSlider.GetStartTime())+int64(rSlider.GetEndTime()-rSlider.GetStartTime())/2, int64(rSlider.GetEndTime())-36)
+					slider.state[player].points = append(slider.state[player].points, tickpoint{endTime, SliderEnd, edgeNumber, false})
+				} else if point.IsReverse {
+					slider.state[player].points = append(slider.state[player].points, tickpoint{int64(point.Time), SliderRepeat, edgeNumber, false})
+					edgeNumber++
+				} else {
+					slider.state[player].points = append(slider.state[player].points, tickpoint{int64(min(point.Time, rSlider.GetEndTime())), SliderPoint, -1, false})
+				}
+			}
 		} else {
 			for _, point := range rSlider.ScorePoints {
 				if point.IsReverse {
@@ -327,8 +342,12 @@ func (slider *Slider) processTicksStable(player *difficultyPlayer, state *slider
 		index := state.scored + state.missed
 		point := state.points[index]
 
+		rec, hasRec := odr.RecordedObject(player.cursor.Name, slider.GetNumber())
+
 		maxScore := SliderPoint
-		if pointsPassed == len(state.points) {
+		if hasRec {
+			maxScore = point.scoreGiven
+		} else if pointsPassed == len(state.points) {
 			maxScore = SliderEnd
 		} else if pointsPassed%(len(state.points)/len(slider.hitSlider.TickReverse)) == 0 {
 			maxScore = SliderRepeat
@@ -337,7 +356,14 @@ func (slider *Slider) processTicksStable(player *difficultyPlayer, state *slider
 		scoreGiven := SliderMiss
 		combo := Reset
 
-		if allowable && state.slideStart <= point.time {
+		hitPoint := allowable && state.slideStart <= point.time
+
+		// osu!droid replays: use the tick/repeat/tail result the game recorded.
+		if hasRec {
+			hitPoint = rec.TickHit(index)
+		}
+
+		if hitPoint {
 			state.scored++
 
 			scoreGiven = maxScore

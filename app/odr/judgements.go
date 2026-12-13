@@ -34,3 +34,39 @@ func RecordedResult(player string, number int64) (int8, bool) {
 	}
 	return objs[number].Result, true
 }
+
+// RecordedObject returns everything recorded for hit object number: result,
+// head accuracy (ms) and the tick set of a slider.
+func RecordedObject(player string, number int64) (ObjectData, bool) {
+	judgeMu.RLock()
+	defer judgeMu.RUnlock()
+	objs, ok := judgements[player]
+	if !ok && len(judgements) == 1 {
+		for _, v := range judgements {
+			objs = v
+		}
+		ok = true
+	}
+	if !ok || number < 0 || number >= int64(len(objs)) {
+		return ObjectData{}, false
+	}
+	return objs[number], true
+}
+
+// HasRecorded reports whether droid judgements are known for the player.
+func HasRecorded(player string) bool {
+	judgeMu.RLock()
+	defer judgeMu.RUnlock()
+	_, ok := judgements[player]
+	return ok || len(judgements) == 1
+}
+
+// TickHit reports whether the slider's nested object idx was hit. Index 0 is
+// the first tick/repeat after the head, the last index is the tail
+// (java.util.BitSet byte order: bit idx%8 of byte idx/8).
+func (o ObjectData) TickHit(idx int) bool {
+	if idx < 0 || idx/8 >= len(o.TickSet) {
+		return false
+	}
+	return o.TickSet[idx/8]&(1<<(idx%8)) != 0
+}

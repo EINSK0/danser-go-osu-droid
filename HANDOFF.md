@@ -11,7 +11,8 @@
 - [x] .odr подключён как источник реплея: `rplpa.ParseReplay` заменён на `odr.ParseAny` (app/app.go, app/dance/rcontroller.go) → `danser-cli -replay x.odr` работает напрямую
 - [x] CLI-конвертер `tools/odr2osr` (.odr/.edr → .osr) + проверка `tools/odr2osr/check_osr.py`
 - [x] Первый рендер .odr (тест: Lost Umbrella [Edward's Extreme], игрок deth) — видео получилось
-- [ ] Судейство: брать результаты из .odr (objectData: result/accuracy/tickSet), а не пересчитывать по правилам osu! (сейчас danser считает сам → цифры могут не совпасть с игрой: в droid другие окна попадания и размер кругов)
+- [x] Статы как в игре: результаты берутся из .odr (objectData: result/accuracy/tickSet), счёт и комбо — по формуле droid (см. раздел ниже). Тест: 300/100/50/miss, точность, ранг, макс. комбо 1223 — точно; счёт 14 606 744 против 14 606 651 в игре (разница 93 очка, вероятно порядок событий внутри одного кадра)
+- [ ] Спиннеры: бонусные очки за вращение не считаются (в тесте спиннеров не было); множители модов сейчас как в osu! stable, а не droid
 - [ ] Droid-моды (CS кастомная скорость, PR Precise, SC Small Circle, RE ReallyEasy, DA, и т.д.) → настройки danser
 - [ ] Старые реплеи (version < 7, моды в EnumSet) — сейчас ошибка
 - [ ] Мультитач: показывать каждый палец отдельным курсором (опционально)
@@ -51,6 +52,18 @@ xvfb-run -a -s '-screen 0 1280x720x24' ./danser-cli -replay replay.odr -record -
 Скорость на CPU (4 vCPU, программный OpenGL, без GPU): 720p30 ≈ 0.85× реального времени (3-мин карта ≈ 3.5 мин),
 1080p60 ≈ 0.21× (3-мин карта ≈ 14 мин). Ошибка `Error connecting to osu!api` безвредна.
 Запускать в фоне (`nohup ... &`), т.к. exec в Zo ограничен 120 с.
+
+## Статы как в игре (как сделано)
+- `app/odr/judgements.go`: при чтении .odr сохраняем objectData по имени игрока (`RecordedResult`, `RecordedObject`, `HasRecorded`, `ObjectData.TickHit`).
+  tickSet = java.util.BitSet: бит i → байт i/8, бит i%8 (LSB first); бит i = (i+1)-й вложенный объект слайдера (тики/реверсы/хвост по времени, без головы), последний = хвост ведётся.
+  Голова слайдера попадана, если |accuracy| ≤ meh = 250 − 10·(OD−5) мс (промах хранится как meh+13).
+- `app/rulesets/osu/ruleset.go` `SendResult`: 300/100/50/miss и голова слайдера заменяются записанными.
+- `app/rulesets/osu/slider.go`: для droid-реплея список тиков = `ScorePointsLazer` (как в droid), попадание тика/реверса/хвоста — из tickSet.
+- `app/rulesets/osu/scoredroid.go`: счёт droid (StatisticV2): строим таймлайн событий как в игре и проигрываем:
+  круг/конец слайдера 300/100/50 → amount + int(float32(amount·combo)·diffMod/25), комбо+1 (слайдер — только если хвост вёлся);
+  голова/реверс +30, тик +10 без бонуса, комбо+1; промах круга/головы/тика/реверса → комбо 0, промах только хвоста комбо не рвёт.
+  diffMod = 1 + min(OD,10)/10 + min(HP,10)/10 + (min(CS,17.62)−3)/4 (float32, GameScene.java). Итог = round(total·modMultiplier).
+- Проверка: рендер 480p30 всей карты (~1.5× реалтайма, ~2 мин) → таблица в конце лога danser-cli; сравнить с entry.json из игры.
 
 ## Формат .odr (источник: osudroid/osu-droid, src/ru/nsu/ccfit/zuev/osu/scoring/Replay.java)
 - ZIP с одной записью `data` (а `.edr` = ZIP c `entry.json` + `*.odr`).
