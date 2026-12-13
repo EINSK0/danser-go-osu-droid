@@ -95,3 +95,9 @@ Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ gola
 - `app/beatmap/difficulty/droid.go`: `difficulty.DroidMode` (ставится в `odr.ParseAny` для .odr). В `calculate()` радиус и окна считаются по droid-формулам (CS 3.8 -> радиус ~45.2 вместо 37.4). Старые версии реплеев (<7, другая формула размера) пока не учтены.
 - `app/rulesets/osu/droidhit.go` + `circle.go`/`slider.go`: если в реплее есть данные об объекте, голова круга/слайдера засчитывается в start+accuracy с анимацией и хитсаундом, позиция курсора и ноутлок игнорируются.
 - Тест: `/root/rb2.sh` (без сборки, клип 68-88 с). Сборка: `bash dist-linux.sh dev`, потом unzip в /root/danser.
+
+## Старые реплеи и .edr
+- Внутри .edr файл .odr бывает zip без central directory: `app/odr/localzip.go` читает первую локальную запись напрямую.
+- Реплеи версии < 7 (EnumSet<GameMod>): `app/odr/legacymods.go` эвристически пропускает моды и достаёт их имена (MOD_RELAX -> RX и т.д.). Проверено на v6 RX-реплее.
+- TODO: для версий < 7 в droid другая формула размера кругов (old* в CircleSizeCalculator.kt), сейчас всегда новая. Score в entry.json у RX может быть 2147483647 (переполнение в игре).
+- Рендер без белой рамки поля: `"Gameplay":{"Boundaries":{"Enabled":false}}`.

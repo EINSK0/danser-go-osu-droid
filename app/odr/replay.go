@@ -85,6 +85,11 @@ func IsReplayArchive(data []byte) bool {
 func Parse(data []byte) (*Replay, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
+		// osu!droid sometimes writes the .odr inside an .edr without a central
+		// directory (stream not finished): read the first local entry directly.
+		if b, lerr := readFirstLocalEntry(data); lerr == nil {
+			return parseData(b)
+		}
 		return nil, fmt.Errorf("odr: %w", err)
 	}
 
@@ -184,8 +189,8 @@ func parseData(b []byte) (r *Replay, err error) {
 				_ = json.Unmarshal([]byte(r.ModsRaw), &r.Mods)
 			}
 		} else {
-			// EnumSet<GameMod> - not supported yet, skip mods for legacy replays.
-			return nil, errors.New("odr: replays older than version 7 (legacy mod EnumSet) are not supported yet")
+			// EnumSet<GameMod>: skip it heuristically, keep the mod names found.
+			r.Mods = must(s.skipLegacyMods())
 		}
 	}
 
