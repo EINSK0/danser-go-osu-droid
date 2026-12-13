@@ -211,7 +211,7 @@ func initGameplay() *gameplay {
 			AdditionalSpacing: 0,
 		},
 		Boundaries: &boundaries{
-			Enabled:         true,
+			Enabled:         false, // droid fork: no white playfield border by default
 			BorderThickness: 1,
 			BorderFill:      1,
 			BorderColor: &HSV{

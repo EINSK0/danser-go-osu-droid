@@ -133,3 +133,8 @@ Done (built OK, **not yet verified on a test replay**):
   quick score check: `-start 153` (end of map), grep "droid final".
 
 Next: dpp (port of `com/osudroid/difficulty`, ~5k lines Kotlin).
+
+### Finger cursors outside the frame (session 3)
+- Tap players tap far left of the playfield (test replay: tap fingers at x≈-300 osu!px, outside a 16:9 frame). Finger cursors are now clamped to the visible frame edge (12 osu!px margin, `clampEdge` in app/states/droidfingers.go) so taps stay visible.
+- `Gameplay.Boundaries.Enabled` default is now false (no white playfield border).
+- Test renders use the full skin: `Skin.UseColorsFromSkin`, `Skin.Cursor.UseSkinCursor`, `Audio.IgnoreBeatmapSamples` (skin hitsounds) = true.

@@ -1,6 +1,7 @@
 package states
 
 import (
+	"github.com/wieku/danser-go/app/bmath/camera"
 	"github.com/wieku/danser-go/app/graphics"
 	"github.com/wieku/danser-go/app/odr"
 	"github.com/wieku/danser-go/app/settings"
@@ -44,7 +45,13 @@ func newDroidFingerCursors(player string) *droidFingerCursors {
 	return d
 }
 
-func (d *droidFingerCursors) update(t float64) {
+// Margin (osu!px) kept between a clamped finger and the frame edge.
+const droidFingerEdge = 12.0
+
+// update moves the finger cursors to time t. Fingers outside the visible
+// frame (droid tap players often tap far left/right of the playfield, outside
+// a 16:9 frame) are pinned to the frame edge so their taps stay visible.
+func (d *droidFingerCursors) update(t float64, view camera.Rectangle) {
 	delta := t - d.lastTime
 	if !d.init {
 		delta = 0
@@ -61,7 +68,7 @@ func (d *droidFingerCursors) update(t float64) {
 			continue
 		}
 
-		pos := vector.NewVec2f(p.X, p.Y)
+		pos := vector.NewVec2f(clampEdge(p.X, view.MinX, view.MaxX), clampEdge(p.Y, view.MinY, view.MaxY))
 		if p.Held && p.Down != d.lastDown[i] {
 			// new touch: jump there without a trail from the old spot
 			d.lastDown[i] = p.Down
@@ -79,6 +86,13 @@ func (d *droidFingerCursors) update(t float64) {
 			d.alpha[i] = float32(max(0, 1-p.Since/droidFingerFade))
 		}
 	}
+}
+
+func clampEdge(v, lo, hi float32) float32 {
+	if hi-lo <= 2*droidFingerEdge {
+		return v
+	}
+	return min(max(v, lo+droidFingerEdge), hi-droidFingerEdge)
 }
 
 func (d *droidFingerCursors) draw(scale float64, b *batch.QuadBatch, col1, col2 color2.Color) {

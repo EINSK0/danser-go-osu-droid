@@ -62,8 +62,8 @@ type Player struct {
 
 	droidFingers map[*graphics.Cursor]*droidFingerCursors
 
-	rawPositionF    float64
-	progressMs      int64
+	rawPositionF float64
+	progressMs   int64
 
 	batch       *batch2.QuadBatch
 	controller  dance.Controller
@@ -923,7 +923,7 @@ func (player *Player) DrawMain(float64) {
 		for _, g := range player.controller.GetCursors() {
 			g.UpdateRenderer()
 			if d := player.droidFingersFor(g); d != nil {
-				d.update(player.progressMsF)
+				d.update(player.progressMsF, player.mainCamera.GetWorldRect())
 			}
 		}
 
