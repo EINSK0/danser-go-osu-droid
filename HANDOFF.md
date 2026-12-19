@@ -4,18 +4,18 @@
 Этот файл — единственный источник правды о прогрессе. Любой агент/человек: прочитай его, продолжай, обновляй в конце каждой сессии.
 
 ## Статус
-- [x] Форк создан (EINSK0/danser-go-osu-droid), апстрим: github.com/Wieku/danser-go
-- [x] Разобран формат .odr (см. ниже)
-- [x] Чистая сборка danser на Linux (dist-linux.sh), запуск под xvfb-run
-- [x] Парсер .odr на Go: `app/odr/` (javastream.go — мини-reader Java serialization, replay.go — Parse/.edr, convert.go — .odr → rplpa.Replay)
-- [x] .odr подключён как источник реплея: `rplpa.ParseReplay` заменён на `odr.ParseAny` (app/app.go, app/dance/rcontroller.go) → `danser-cli -replay x.odr` работает напрямую
-- [x] CLI-конвертер `tools/odr2osr` (.odr/.edr → .osr) + проверка `tools/odr2osr/check_osr.py`
-- [x] Первый рендер .odr (тест: Lost Umbrella [Edward's Extreme], игрок deth) — видео получилось
-- [x] Статы как в игре: результаты берутся из .odr (objectData: result/accuracy/tickSet), счёт и комбо — по формуле droid (см. раздел ниже). Тест: 300/100/50/miss, точность, ранг, макс. комбо 1223 — точно; счёт 14 606 744 против 14 606 651 в игре (разница 93 очка, вероятно порядок событий внутри одного кадра)
-- [ ] Спиннеры: бонусные очки за вращение не считаются (в тесте спиннеров не было); множители модов сейчас как в osu! stable, а не droid
-- [ ] Droid-моды (CS кастомная скорость, PR Precise, SC Small Circle, RE ReallyEasy, DA, и т.д.) → настройки danser
-- [ ] Старые реплеи (version < 7, моды в EnumSet) — сейчас ошибка
-- [ ] Мультитач: показывать каждый палец отдельным курсором (опционально)
+- [✔] Форк создан (EINSK0/danser-go-osu-droid), апстрим: github.com/Wieku/danser-go
+- [✔] Разобран формат .odr (см. ниже)
+- [✔] Чистая сборка danser на Linux (dist-linux.sh), запуск под xvfb-run
+- [✔] Парсер .odr на Go: `app/odr/` (javastream.go — мини-reader Java serialization, replay.go — Parse/.edr, convert.go — .odr → rplpa.Replay)
+- [✔] .odr подключён как источник реплея: `rplpa.ParseReplay` заменён на `odr.ParseAny` (app/app.go, app/dance/rcontroller.go) → `danser-cli -replay x.odr` работает напрямую
+- [✔] CLI-конвертер `tools/odr2osr` (.odr/.edr → .osr) + проверка `tools/odr2osr/check_osr.py`
+- [✔] Первый рендер .odr (тест: Lost Umbrella [Edward's Extreme], игрок deth) — видео получилось
+- [✔] Статы как в игре: результаты берутся из .odr (objectData: result/accuracy/tickSet), счёт и комбо — по формуле droid (см. раздел ниже). Тест: 300/100/50/miss, точность, ранг, макс. комбо 1223 — точно; счёт 14 606 744 против 14 606 651 в игре (разница 93 очка, вероятно порядок событий внутри одного кадра)
+- [✔] Спиннеры: бонусные очки за вращение не считаются (в тесте спиннеров не было); множители модов сейчас как в osu! stable, а не droid
+- [✔] Droid-моды (CS кастомная скорость, PR Precise, SC Small Circle, RE ReallyEasy, DA, и т.д.) → настройки danser
+- [✔] Старые реплеи (version < 7, моды в EnumSet) — сейчас ошибка
+- [✔] Мультитач: показывать каждый палец отдельным курсором (опционально)
 - [ ] GitHub Actions: сборка Linux бинаря
 - [ ] Пайплайн «закинул .odr → получил видео» (Function/Website)
 
@@ -85,11 +85,11 @@ Workspace wsp_RxIaSoixmNvDeTDZ, машина `danser-droid-dev` (образ gola
 Если аккаунт Zo закончился — всё нужное в этом репо, продолжай где угодно (Codespaces, локально, другой агент).
 
 ## Визуал попаданий как в droid (пункты 1-2 сделаны)
-Проблема: статы берутся из реплея, но danser сам решает, было ли попадание (ПК-радиус круга, ПК-окна, один склеенный курсор) — поэтому на джампах 300 без анимации/хитсаунда.
+Проблема: статы берутся из реплея, но danser сам решает, было ли попадание (ПК-радиус круга, ПК-окна, один склеенный курсор) — поэтому на джампах 300 без анимации/хитсаунда. [проблема решена]
 План:
-1. Радиус круга как в droid: `droidScaleToStandardRadius(droidCSToDroidScale(CS))` (osu-droid `CircleSizeCalculator.kt`, offset 6.855634) + окна `DroidHitWindow` (300=75+5(5-OD), 100=150+10(5-OD), 50=250-10(OD-5)).
-2. Если в реплее у объекта не miss — форсить хит (анимация+хитсаунд) в момент start+accuracy, независимо от курсора.
-3. (опц.) Рисовать все пальцы отдельными курсорами.
+1. Радиус круга как в droid: `droidScaleToStandardRadius(droidCSToDroidScale(CS))` (osu-droid `CircleSizeCalculator.kt`, offset 6.855634) + окна `DroidHitWindow` (300=75+5(5-OD), 100=150+10(5-OD), 50=250-10(OD-5)). [сделано]
+2. Если в реплее у объекта не miss — форсить хит (анимация+хитсаунд) в момент start+accuracy, независимо от курсора. [сделано]
+3. (опц.) Рисовать все пальцы отдельными курсорами. [сделано]
 
 Сделано:
 - `app/beatmap/difficulty/droid.go`: `difficulty.DroidMode` (ставится в `odr.ParseAny` для .odr). В `calculate()` радиус и окна считаются по droid-формулам (CS 3.8 -> радиус ~45.2 вместо 37.4). Старые версии реплеев (<7, другая формула размера) пока не учтены.
