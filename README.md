@@ -12,8 +12,8 @@ The fastest way to render a replay is for free on a **Tesla T4 GPU** (a 7-minute
 
 | Language | Open in Colab |
 | :--- | :--- |
-| **Русский** | [[https://colab.research.google.com/assets/colab-badge.svg]](https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_ru.ipynb) |
-| **English** | [[https://colab.research.google.com/assets/colab-badge.svg]](https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_en.ipynb) |
+| **Русский** | <a href="https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_ru.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a> |
+| **English** | <a href="https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_en.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a> |
 
 **Features:**
 - Automatically downloads beatmaps by MD5 from `.odr` / `.edr` / `.osr`.
