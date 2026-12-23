@@ -21,10 +21,40 @@ type param[T constraints.Integer | constraints.Float] struct {
 }
 
 type knockoutReplay struct {
-	path         string
-	parsedReplay *rplpa.Replay
-	included     bool
-	mods         difficulty.Modifier
+	path           string
+	parsedReplay   *rplpa.Replay
+	included       bool
+	mods           difficulty.Modifier
+	isDroid        bool
+	droidVersion   int32
+	droidScore     int64
+	droidModString string
+}
+
+func (r *knockoutReplay) displayScore() int64 {
+	if r.isDroid {
+		return r.droidScore
+	}
+	return int64(r.parsedReplay.Score)
+}
+
+func (r *knockoutReplay) displayMods() string {
+	if r.isDroid {
+		return r.droidModString
+	}
+	return r.mods.String()
+}
+
+func (r *knockoutReplay) displayAccuracy() (float64, bool) {
+	c300 := float64(r.parsedReplay.Count300)
+	c100 := float64(r.parsedReplay.Count100)
+	c50 := float64(r.parsedReplay.Count50)
+	miss := float64(r.parsedReplay.CountMiss)
+	total := c300 + c100 + c50 + miss
+	if total == 0 {
+		return 0, false
+	}
+	return (c300*300 + c100*100 + c50*50) / (total * 300) * 100, true
 }
 
 type builder struct {
@@ -36,8 +66,9 @@ type builder struct {
 
 	currentMap *beatmap.BeatMap
 
-	replayPath    string
-	currentReplay *rplpa.Replay
+	replayPath        string
+	currentReplay     *rplpa.Replay
+	currentReplayInfo *knockoutReplay
 
 	offset intParam
 	start  intParam
@@ -113,6 +144,13 @@ func (b *builder) setMap(bMap *beatmap.BeatMap) {
 	b.baseDiff.SetMods(b.diff.Mods)
 }
 
+func (b *builder) setReplayInfo(info *knockoutReplay) {
+	b.currentReplayInfo = info
+	if info != nil {
+		b.setReplay(info.parsedReplay)
+	}
+}
+
 func (b *builder) setReplay(replay *rplpa.Replay) {
 	b.currentReplay = replay
 	b.diff.RemoveMod(^difficulty.None)
@@ -146,6 +184,7 @@ func (b *builder) setReplay(replay *rplpa.Replay) {
 
 func (b *builder) removeReplay() {
 	b.currentReplay = nil
+	b.currentReplayInfo = nil
 	b.sourceDiff.RemoveMod(^difficulty.None)
 	b.sourceDiff.ScoreVersion = 0
 	b.baseDiff.ScoreVersion = 0

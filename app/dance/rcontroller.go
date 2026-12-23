@@ -85,6 +85,7 @@ func (controller *ReplayController) SetBeatMap(beatMap *beatmap.BeatMap) {
 	organizeReplays()
 
 	candidates := make([]*rplpa.Replay, 0)
+	droidReplays := make(map[*rplpa.Replay]bool)
 
 	localReplay := false
 	if settings.REPLAY != "" {
@@ -95,17 +96,19 @@ func (controller *ReplayController) SetBeatMap(beatMap *beatmap.BeatMap) {
 			panic(err)
 		}
 
-		replayD, _ := odr.ParseAny(data)
-
-		if replayD.ReplayData == nil || len(replayD.ReplayData) == 0 {
+		replayD, err := odr.ParseAny(data)
+		if err != nil {
+			log.Println("Failed to load replay:", err)
+		} else if replayD.ReplayData == nil || len(replayD.ReplayData) == 0 {
 			log.Println("Excluding for missing input data:", replayD.Username)
 		} else {
 			candidates = append(candidates, replayD)
+			droidReplays[replayD] = odr.IsReplayArchive(data)
 
 			localReplay = true
 		}
 	} else if settings.Knockout.MaxPlayers > 0 || (settings.KNOCKOUTREPLAYS != nil && len(settings.KNOCKOUTREPLAYS) > 0) { // ignore max player limit with new knockout
-		candidates = controller.getCandidates()
+		candidates, droidReplays = controller.getCandidates()
 	}
 
 	if !localReplay {
@@ -153,7 +156,7 @@ func (controller *ReplayController) SetBeatMap(beatMap *beatmap.BeatMap) {
 
 		log.Println("\tMods:", control.diff.GetModString())
 
-		loadFrames(control, replay.ReplayData)
+		loadFrames(control, replay.ReplayData, droidReplays[replay])
 
 		mxCombo := replay.MaxCombo
 
@@ -185,10 +188,24 @@ func (controller *ReplayController) SetBeatMap(beatMap *beatmap.BeatMap) {
 	settings.PLAYERS = len(controller.replays)
 }
 
+func searchReplayFiles(dir string) []string {
+	var res []string
+	_ = files.WalkDir(dir, func(path string, level int, de files.DirEntry) error {
+		if level >= 0 && de.IsDir() {
+			return files.SkipChildDirs
+		}
+		if !de.IsDir() && odr.IsReplayFile(de.Name()) {
+			res = append(res, path)
+		}
+		return nil
+	})
+	return res
+}
+
 func organizeReplays() {
 	replayDir := filepath.Join(env.DataDir(), replaysMaster)
 
-	unorganizedReplays, _ := files.SearchFiles(replayDir, "*.osr", 0)
+	unorganizedReplays := searchReplayFiles(replayDir)
 
 	for _, osPathname := range unorganizedReplays {
 		log.Println("Checking: ", osPathname)
@@ -200,7 +217,7 @@ func organizeReplays() {
 			continue
 		}
 
-		replayD, err := odr.ParseAny(data)
+		replayD, _, err := odr.ParseAnyReadOnly(data)
 		if err != nil {
 			log.Println("Error parsing file: ", err)
 			log.Println("Skipping... ")
@@ -222,7 +239,8 @@ func organizeReplays() {
 	}
 }
 
-func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay) {
+func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay, droidReplays map[*rplpa.Replay]bool) {
+	droidReplays = make(map[*rplpa.Replay]bool)
 	excludedMods := difficulty.ParseMods(settings.Knockout.ExcludeMods)
 
 	tryAddReplay := func(path string, modExclude bool) {
@@ -277,6 +295,7 @@ func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay)
 		}
 
 		candidates = append(candidates, replayD)
+		droidReplays[replayD] = odr.IsReplayArchive(data)
 	}
 
 	if settings.KNOCKOUTREPLAYS != nil && len(settings.KNOCKOUTREPLAYS) > 0 {
@@ -286,7 +305,7 @@ func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay)
 	} else {
 		replayDir := filepath.Join(env.DataDir(), replaysMaster, controller.bMap.MD5)
 
-		replayPaths, _ := files.SearchFiles(replayDir, "*.osr", 0)
+		replayPaths := searchReplayFiles(replayDir)
 
 		for _, replayPath := range replayPaths {
 			tryAddReplay(replayPath, true)
@@ -296,7 +315,7 @@ func (controller *ReplayController) getCandidates() (candidates []*rplpa.Replay)
 	return
 }
 
-func loadFrames(subController *subControl, frames []*rplpa.ReplayData) {
+func loadFrames(subController *subControl, frames []*rplpa.ReplayData, isDroid bool) {
 	// Remove mania seed frame if its present
 	for i, frame := range frames {
 		if frame.Time == -12345 {
@@ -338,7 +357,7 @@ func loadFrames(subController *subControl, frames []*rplpa.ReplayData) {
 
 	log.Println(fmt.Sprintf("\tMedian cv frametime: %.2fms", meanFrameTime))
 
-	if meanFrameTime <= 13 && !subController.diff.CheckModActive(difficulty.Autoplay|difficulty.Relax|difficulty.Relax2) {
+	if !isDroid && meanFrameTime <= 13 && !subController.diff.CheckModActive(difficulty.Autoplay|difficulty.Relax|difficulty.Relax2) {
 		log.Println("\tWARNING!!! THIS REPLAY WAS PROBABLY TIMEWARPED!!!")
 	}
 

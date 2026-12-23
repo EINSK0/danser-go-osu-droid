@@ -24,6 +24,14 @@
 - **Счёт как в игре** (`app/rulesets/osu/scoredroid.go`, `app/odr/scoremult.go`): на тест-реплее совпадает точно, 14 606 651, макс. комбо 1223. Учтены спиннеры (бонус за вращение из `accuracy/4` в реплее), множители droid-модов (`ScoreMultiplierCalculator`), порядок событий внутри одного кадра.
 - **Droid-моды** (`app/odr/droidmods.go`): NF SD PF RX AP TC V2 HR EZ HD FL MR DT NC HT маппятся на моды danser. CS (Custom Speed), DA, SC, RE, PR реализованы через `difficulty.DroidModConfig`. Моды без аналога в danser показываются иконками (`assets/default-skin/selection-mod-*.png`) и в строке модов.
 - **Старые реплеи (< v7)**: моды из EnumSet (`legacymods.go`), строка extra-модов (`parseExtraModString`: `x1.25|AR9|OD8|CS4|HP5|FLD0.24`).
+- **Лаунчер (`launcher/`) для `.odr`/`.edr`** (собрано и проверено юнит-тестами `app/odr`, визуально в ImGui на реальном `.odr` ещё не проверялось):
+  - `app/odr/replay.go`: `IsReplayFile` (`.osr`/`.odr`/`.edr`, без учёта регистра);
+  - `app/odr/convert.go`: `ParseAnyReadOnly` (парсит без изменения глобального состояния `difficulty.DroidMode`, `judgements`, `fingerTracks`, `replayMods`);
+  - `app/odr/droidmods.go`: `FormatMods` (строка droid-модов включая `CS`, `DA`, `WU`/`WD`, `PR`, `SC`, `RE`, `HD(AC)`, `MR:V`/`MR:HV`);
+  - `launcher/launcher.go`: автопоиск в папке Replays, диалоги выбора (`selectReplay`, `newKnockout`), `loadReplay` через `ParseAnyReadOnly`, отображение версии osu!droid, 64-битного счёта, комбо, точности и droid-модов, сортировка по 64-битному счёту;
+  - `launcher/commandbuilder.go`, `launcher/knockoutmanager.go`: метаданные droid (`displayScore`, `displayMods`, `displayAccuracy`) и колонки таблицы Knockout;
+  - `Cursor.DroidFingerCursors` уже имеет `label`-тег в `app/settings/cursor.go`, поэтому доступен в редакторе настроек лаунчера.
+- **Поиск `.odr`/`.edr` и отключение ложного timewarp-предупреждения в `rcontroller.go`**: `organizeReplays()` (через `ParseAnyReadOnly`) и `getCandidates()` ищут `.osr`/`.odr`/`.edr` (`searchReplayFiles`), `loadFrames()` не пишет `replay was probably timewarped` для droid-реплеев.
 - **Без белой рамки поля** по умолчанию (`Gameplay.Boundaries.Enabled = false`).
 - **Сборка и рендер на Linux** без ПК: `dist-linux.sh`, запуск под `xvfb-run`, программный OpenGL.
 
@@ -33,13 +41,7 @@
 - **Моды**: проверены только на синтетических реплеях, подробнее в «Пробелах».
 
 ### Не сделано
-- **Интерфейс (launcher) для droid**: лаунчер `launcher/` (ImGui, 7000 строк, 13 файлов) универсален и уже умеет конфиги, выбор карты, настройки, запуск рендера. Но про .odr он не знает:
-  - `launcher/launcher.go` `selectReplay()`: диалог фильтрует только `*.osr`;
-  - `loadReplay()`: отбрасывает всё, что не `.osr`, парсит через `rplpa.ParseReplay`, а не `odr.ParseAny`;
-  - моды droid (CS, PR, SC, RE и т.д.) в лаунчере не отображаются, а `Mods`/`SetMods` там считаются по логике osu!.
-  Сейчас всё управляется только через CLI.
 - **dpp** (PP по формулам osu!droid): нет. В `app/rulesets/osu/performance/` лежит только pp osu! (`pp251020`, `pp260706`). Для порта: Kotlin-пакет `com.osudroid.difficulty` / `com.rian.osu.difficulty` и `performance` в репо osu-droid, ~5k строк. Нужна настройка выбора dpp / pp.
-- **Предупреждение «replay was probably timewarped»** для .odr всё ещё выводится (`app/dance/rcontroller.go`, ~стр. 342).
 - **HUD в стиле osu!droid** (положение score/acc/combo, droid-шрифты, элементы скина).
 - **Hit error bar / UR по записанной точности**: данные есть (`ObjectData.Accuracy`), `droidhit.go` уже регистрирует попадание в `start+accuracy`. Работает ли штатный hit error meter danser корректно с этим, не проверено.
 - **Автоскачивание карты по MD5** из реплея (зеркала osu.direct / catboy.best и т.п.): нет, карту нужно распаковать в Songs вручную.
@@ -144,3 +146,4 @@ xvfb-run -a -s '-screen 0 1280x720x24' ./danser-cli -replay replay.odr -record -
 - **3**: пальцы вне кадра (`clampEdge`), рамка поля выключена по умолчанию, точный счёт (порядок событий в кадре).
 - **4**: droid-моды (`droidmods.go`, `scoremult.go`), иконки модов, старая формула размера кругов (< v7).
 - **5 (синхронизация документации)**: сверка HANDOFF/NEXT_SESSION с кодом, исправлены устаревшие записи (счёт/спиннеры/моды/старый размер кругов/курсоры теперь в «Готово»), описано состояние лаунчера (нет .odr), release.yml (апстримный), devcontainer (заготовка). Добавлен `.devcontainer/`.
+- **6 (лаунчер + `rcontroller.go`)**: добавлены `odr.IsReplayFile`, `odr.ParseAnyReadOnly` (без мутации глобального состояния), `odr.FormatMods` и юнит-тесты `app/odr/launcher_test.go`. В `launcher/` (`launcher.go`, `commandbuilder.go`, `knockoutmanager.go`) поддержаны `.odr`/`.edr`, показ версии osu!droid/счёта/комбо/точности/droid-модов и сортировка по 64-битному счёту. В `app/dance/rcontroller.go` поддержан поиск `.odr`/`.edr` (`searchReplayFiles`, `organizeReplays` через `ParseAnyReadOnly`) и отключено ложное timewarp-предупреждение для droid-реплеев. Проверено `go vet ./app/odr/... ./app/dance/...`, `go test ./app/odr/...` и `go build` (включая релизные теги); визуально в ImGui и на реальном `.odr` ещё не проверено.

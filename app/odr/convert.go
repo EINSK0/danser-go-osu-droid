@@ -270,6 +270,23 @@ func (r *Replay) ToRplpa() *rplpa.Replay {
 	}
 }
 
+// ParseAnyReadOnly parses either a regular .osr or an osu!droid .odr/.edr
+// replay without updating global droid renderer state (judgements, finger
+// tracks, mod registries, or difficulty.DroidMode). For droid replays, the
+// parsed *Replay is also returned so callers can display full 64-bit scores
+// and droid-only mods.
+func ParseAnyReadOnly(data []byte) (*rplpa.Replay, *Replay, error) {
+	if IsReplayArchive(data) {
+		r, err := Parse(data)
+		if err != nil {
+			return nil, nil, err
+		}
+		return r.ToRplpa(), r, nil
+	}
+	rp, err := rplpa.ParseReplay(data)
+	return rp, nil, err
+}
+
 // ParseAny parses either a regular .osr or an osu!droid .odr/.edr replay.
 func ParseAny(data []byte) (*rplpa.Replay, error) {
 	if IsReplayArchive(data) {

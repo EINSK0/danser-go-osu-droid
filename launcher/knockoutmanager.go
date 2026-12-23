@@ -110,9 +110,9 @@ func (km *knockoutManagerPopup) drawManager() {
 
 			textColumn(pReplay.Username)
 
-			textColumn(utils.Humanize(pReplay.Score))
+			textColumn(utils.Humanize(replay.displayScore()))
 
-			textColumn(replay.mods.String())
+			textColumn(replay.displayMods())
 
 			textColumn(utils.Humanize(pReplay.Count300))
 

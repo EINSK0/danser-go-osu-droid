@@ -211,3 +211,74 @@ func (r *Replay) fixLegacyMods(extra string) {
 		}
 	}
 }
+
+// FormatMods renders osu!droid mods into a compact human-readable string for UI
+// display (including droid-only mods and custom rates/overrides).
+func FormatMods(mods []Mod) string {
+	if len(mods) == 0 {
+		return ""
+	}
+
+	parts := make([]string, 0, len(mods))
+	for _, m := range mods {
+		a := strings.ToUpper(m.Acronym)
+		switch a {
+		case "DT", "NC":
+			r := m.float("rateMultiplier", 1.5)
+			if r != 1.5 {
+				parts = append(parts, a+fmtRate(r))
+			} else {
+				parts = append(parts, a)
+			}
+		case "HT":
+			r := m.float("rateMultiplier", 0.75)
+			if r != 0.75 {
+				parts = append(parts, a+fmtRate(r))
+			} else {
+				parts = append(parts, a)
+			}
+		case "CS":
+			parts = append(parts, a+fmtRate(m.float("rateMultiplier", 1)))
+		case "HD":
+			if m.bool("onlyFadeApproachCircles", false) {
+				parts = append(parts, "HD(AC)")
+			} else {
+				parts = append(parts, "HD")
+			}
+		case "MR":
+			switch m.mirrorAxes() {
+			case 1:
+				parts = append(parts, "MR:V")
+			case 2:
+				parts = append(parts, "MR:HV")
+			default:
+				parts = append(parts, "MR")
+			}
+		case "DA":
+			var ov []string
+			for _, k := range []string{"cs", "ar", "od", "hp"} {
+				if v, ok := m.daValue(k); ok {
+					ov = append(ov, strings.ToUpper(k)+mutils.FormatWOZeros(v, 2))
+				}
+			}
+			if len(ov) > 0 {
+				parts = append(parts, "DA("+strings.Join(ov, ",")+")")
+			} else {
+				parts = append(parts, "DA")
+			}
+		case "WU", "WD":
+			i, f := 1.0, 1.5
+			if a == "WD" {
+				f = 0.75
+			}
+			i, f = m.float("initialRate", i), m.float("finalRate", f)
+			parts = append(parts, fmt.Sprintf("%s(%s-%s)", a, fmtRate(i), fmtRate(f)))
+		default:
+			if a != "" {
+				parts = append(parts, a)
+			}
+		}
+	}
+
+	return strings.Join(parts, " ")
+}

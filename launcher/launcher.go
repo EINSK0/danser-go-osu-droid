@@ -32,9 +32,11 @@ import (
 	"github.com/wieku/danser-go/app/database"
 	"github.com/wieku/danser-go/app/graphics"
 	"github.com/wieku/danser-go/app/graphics/gui/drawables"
+	"github.com/wieku/danser-go/app/odr"
 	"github.com/wieku/danser-go/app/osuapi"
 	"github.com/wieku/danser-go/app/settings"
 	"github.com/wieku/danser-go/app/states/components/common"
+	"github.com/wieku/danser-go/app/utils"
 	"github.com/wieku/danser-go/build"
 	"github.com/wieku/danser-go/framework/assets"
 	"github.com/wieku/danser-go/framework/bass"
@@ -502,7 +504,7 @@ func (l *launcher) loadLatestReplay() {
 	}
 
 	for _, d := range entries {
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".osr") {
+		if !d.IsDir() && odr.IsReplayFile(d.Name()) {
 			if info, err1 := d.Info(); err1 == nil {
 				list = append(list, &lastModPath{
 					tStamp: info.ModTime(),
@@ -902,7 +904,7 @@ func (l *launcher) selectReplay() {
 			dir = env.DataDir()
 		}
 
-		p, err := dialog.File().Filter("osu! replay file (*.osr)", "osr").Title("Select replay file").SetStartDir(dir).Load()
+		p, err := dialog.File().Filter("Replay files (*.osr, *.odr, *.edr)", "osr", "odr", "edr").Title("Select replay file").SetStartDir(dir).Load()
 		if err == nil {
 			l.trySelectReplayFromPath(p)
 		}
@@ -917,6 +919,26 @@ func (l *launcher) selectReplay() {
 		b := l.bld.currentMap
 
 		mString := fmt.Sprintf("%s - %s [%s]\nPlayed by: %s", b.Artist, b.Name, b.Difficulty, l.bld.currentReplay.Username)
+		if info := l.bld.currentReplayInfo; info != nil {
+			if info.isDroid {
+				mString += fmt.Sprintf(" (osu!droid v%d)", info.droidVersion)
+			}
+
+			var details []string
+			if !info.isDroid || info.droidVersion >= 3 {
+				details = append(details, utils.Humanize(info.displayScore()))
+				details = append(details, utils.Humanize(l.bld.currentReplay.MaxCombo)+"x")
+				if acc, ok := info.displayAccuracy(); ok {
+					details = append(details, fmt.Sprintf("%.2f%%", acc))
+				}
+			}
+			if mods := info.displayMods(); mods != "" {
+				details = append(details, mods)
+			}
+			if len(details) > 0 {
+				mString += "\n" + strings.Join(details, " | ")
+			}
+		}
 
 		imgui.PushTextWrapPosV(contentRegionMax().X / 2)
 		imgui.TextUnformatted(mString)
@@ -994,7 +1016,7 @@ func (l *launcher) trySelectReplaysFromPaths(p []string) {
 			}
 
 			slices.SortFunc(finalReplays, func(a, b *knockoutReplay) int {
-				return -cmp.Compare(a.parsedReplay.Score, b.parsedReplay.Score)
+				return -cmp.Compare(a.displayScore(), b.displayScore())
 			})
 
 			l.bld.knockoutReplays = finalReplays
@@ -1009,7 +1031,7 @@ func (l *launcher) trySelectReplay(replay *knockoutReplay) {
 			launcherConfig.CurrentMode = Replay
 			l.bld.replayPath = replay.path
 			l.bld.setMap(bMap)
-			l.bld.setReplay(replay.parsedReplay)
+			l.bld.setReplayInfo(replay)
 
 			return
 		}
@@ -1030,7 +1052,7 @@ func (l *launcher) newKnockout() {
 			kPath = env.DataDir()
 		}
 
-		p, err := dialog.File().Filter("osu! replay file (*.osr)", "osr").Title("Select replay files").SetStartDir(kPath).LoadMultiple()
+		p, err := dialog.File().Filter("Replay files (*.osr, *.odr, *.edr)", "osr", "odr", "edr").Title("Select replay files").SetStartDir(kPath).LoadMultiple()
 		if err == nil {
 			launcherConfig.LastKnockoutPath = getRelativeOrABSPath(filepath.Dir(p[0]))
 			saveLauncherConfig()
@@ -1073,7 +1095,7 @@ func (l *launcher) newKnockout() {
 }
 
 func (l *launcher) loadReplay(p string) (*knockoutReplay, error) {
-	if !strings.HasSuffix(p, ".osr") {
+	if !odr.IsReplayFile(p) {
 		return nil, fmt.Errorf("it's not a replay file")
 	}
 
@@ -1082,7 +1104,7 @@ func (l *launcher) loadReplay(p string) (*knockoutReplay, error) {
 		return nil, fmt.Errorf("failed to open file: %s", err)
 	}
 
-	replay, err := rplpa.ParseReplay(rData)
+	replay, droidReplay, err := odr.ParseAnyReadOnly(rData)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse replay: %s", err)
 	}
@@ -1117,12 +1139,20 @@ func (l *launcher) loadReplay(p string) (*knockoutReplay, error) {
 		diff.AddMod(difficulty.Lazer)
 	}
 
-	return &knockoutReplay{
+	kr := &knockoutReplay{
 		path:         p,
 		parsedReplay: replay,
 		included:     true,
 		mods:         diff.Mods,
-	}, nil
+	}
+	if droidReplay != nil {
+		kr.isDroid = true
+		kr.droidVersion = droidReplay.Version
+		kr.droidScore = droidReplay.Score
+		kr.droidModString = odr.FormatMods(droidReplay.Mods)
+	}
+
+	return kr, nil
 }
 
 func (l *launcher) showSelect() {

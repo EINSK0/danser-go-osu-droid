@@ -80,6 +80,12 @@ func IsReplayArchive(data []byte) bool {
 	return len(data) > 4 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4
 }
 
+// IsReplayFile reports whether path has a supported replay extension (.osr, .odr, .edr).
+func IsReplayFile(path string) bool {
+	lower := strings.ToLower(path)
+	return strings.HasSuffix(lower, ".osr") || strings.HasSuffix(lower, ".odr") || strings.HasSuffix(lower, ".edr")
+}
+
 // Parse reads an .odr (zip with single "data" entry) or an .edr export
 // (zip with entry.json + *.odr).
 func Parse(data []byte) (*Replay, error) {
