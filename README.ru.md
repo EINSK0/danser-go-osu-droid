@@ -12,8 +12,8 @@
 
 | Язык | Открыть в Colab |
 | :--- | :--- |
-| **Русский** | [Open In Colab](https://www.google.com/search?q=https%3A%2F%2Fcolab.research.google.com%2Fgithub%2FEINSK0%2Fdanser-go-osu-droid%2Fblob%2Fmaster%2Fdanser_osu_droid_colab_ru.ipynb) |
-| **English** | [Open In Colab](https://www.google.com/search?q=https%3A%2F%2Fcolab.research.google.com%2Fgithub%2FEINSK0%2Fdanser-go-osu-droid%2Fblob%2Fmaster%2Fdanser_osu_droid_colab_en.ipynb) |
+| **Русский** | <a href="https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_ru.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a> |
+| **English** | <a href="https://colab.research.google.com/github/EINSK0/danser-go-osu-droid/blob/master/danser_osu_droid_colab_en.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a> |
 
 **Что умеет ноутбук:**
 - Автоматически скачивает карту по MD5 из `.odr` / `.edr` / `.osr`.
